@@ -1,0 +1,4 @@
+name,description,points_possible,grading_type,submission_types,published,assignment_group_id,due_at,unlock_at,lock_at,attachment_paths
+Input the name of the assignment,input a desctiption of the assignment,Input the number of points possible,"Input one of the following: points, percent, letter_grade, gpa_scale, pass_fail, not_graded","Inputn one of the following: ine_text_entry, online_quiz, online_url, media_recording, discussion_topic, on_paper, none, external_tool",Input: true or false,"While logged in to Canvas, open [ https://YOUR_CANVAS_URL/api/v1/courses/COURSE_ID/assignment_groups ], replacing the placeholders with your Canvas domain and course ID.",Format as: m/d/yyyy hr:mn am/pm,Format as: m/d/yyyy hr:mn am/pm,Format as: m/d/yyyy hr:mn am/pm,"Put the full path to each file in the cell, separated by semicolons:
+
+`/Users/you/handouts/lab3.pdf;/Users/you/handouts/rubric.pdf"
