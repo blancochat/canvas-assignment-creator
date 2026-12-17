@@ -3,13 +3,14 @@
 # Canvas LMS Assignment Creator
 # A comprehensive tool for creating assignments in Canvas LMS via API
 # Author: Generated with Claude Code
-# Version: 1.0.0
+# Version: 1.0.1
+# added batch creation of files using a CSV file
 
 set -euo pipefail
 
 # Configuration
 readonly SCRIPT_NAME="Canvas Assignment Creator"
-readonly VERSION="1.0.0"
+readonly VERSION="1.0.1"
 readonly CONFIG_DIR="$HOME/.canvas-config"
 readonly CONFIG_FILE="$CONFIG_DIR/config"
 readonly COURSES_CACHE="$CONFIG_DIR/courses_cache"
@@ -1654,6 +1655,8 @@ create_assignment() {
     fi
 }
 
+#python script to convert imported csv file to a tsv file, also formats dates in an easier to write format (m/d/yyyy hh:mm am/pm)
+#change zoneinfo to change time zone
 csv_to_tsv() {
     python3 - "$1" <<'EOF'
 import csv, sys
@@ -1691,6 +1694,7 @@ for row in rows[1:]:
 EOF
 }
 
+# builds a JSON file from the tsv
 build_assignment_json() {
     # Normalize values coming from the spreadsheet
     points_possible="${points_possible//[[:space:]]/}"
@@ -1734,6 +1738,7 @@ build_assignment_json() {
         )}'
 }
 
+# allows uploading files by putting the path in a column in the csv file 
 upload_course_file() {
     local course_id="$1" path="$2"
     local name size type init upload_url upload_args=() resp file_id html_url
@@ -1768,6 +1773,7 @@ upload_course_file() {
     echo "$CANVAS_URL/courses/$course_id/files/$file_id"
 }
 
+# create a batch of assignments from the rows on the tsv file (converted from csv)
 batch_create_assignments() {
     local file="$1"
     echo "DEBUG: file=[$file] courses=${#SELECTED_COURSE_IDS[@]}" >&2
