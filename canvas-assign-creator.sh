@@ -33,7 +33,7 @@ CANVAS_URL=""
 API_TOKEN=""
 SELECTED_COURSE_IDS=()
 SELECTED_COURSE_NAMES=()
-VERBOSE=true
+VERBOSE=false
 DRY_RUN=false
 
 # Dependency check
