@@ -1734,6 +1734,40 @@ build_assignment_json() {
         )}'
 }
 
+upload_course_file() {
+    local course_id="$1" path="$2"
+    local name size type init upload_url upload_args=() resp file_id html_url
+
+    name=$(basename "$path")
+    size=$(wc -c < "$path" | tr -d ' ')
+    type=$(file --mime-type -b "$path")
+
+    # Step 1: ask Canvas for an upload URL
+    init=$(curl -s -X POST "$CANVAS_URL/api/v1/courses/$course_id/files" \
+        -H "Authorization: Bearer $API_TOKEN" \
+        -d "name=$name" -d "size=$size" -d "content_type=$type" \
+        -d "parent_folder_path=Assignment Attachments" -d "on_duplicate=rename")
+
+    upload_url=$(echo "$init" | jq -r '.upload_url // empty')
+    [[ -z "$upload_url" ]] && { echo "Canvas refused upload of $name: $init" >&2; return 1; }
+
+    # Step 2: send the file with the parameters Canvas returned (file must be last)
+    while IFS= read -r line; do
+        upload_args+=(-F "$line")
+    done < <(echo "$init" | jq -r '.upload_params | to_entries[] | "\(.key)=\(.value)"')
+
+    resp=$(curl -s -L -X POST "$upload_url" \
+        -H "Authorization: Bearer $API_TOKEN" \
+        "${upload_args[@]}" -F "file=@$path")
+
+    # Step 3: Canvas returns the file record
+    file_id=$(echo "$resp" | jq -r '.id // empty')
+    [[ -z "$file_id" ]] && { echo "Upload failed for $name: $resp" >&2; return 1; }
+
+    html_url=$(echo "$resp" | jq -r '.url // empty')
+    echo "$CANVAS_URL/courses/$course_id/files/$file_id"
+}
+
 batch_create_assignments() {
     local file="$1"
     echo "DEBUG: file=[$file] courses=${#SELECTED_COURSE_IDS[@]}" >&2
@@ -1747,9 +1781,20 @@ batch_create_assignments() {
         echo -e "\n${BOLD}Course: $course_name (ID $course_id)${NC}"
 
         while IFS=$'\x1f' read -r assignment_name description points_possible grading_type \
-            submission_types published assignment_group_id due_at unlock_at lock_at; do
+            submission_types published assignment_group_id due_at unlock_at lock_at attachment_paths; do
 
             [[ -z "$assignment_name" ]] && continue
+
+            if [[ -n "$attachment_paths" && "$DRY_RUN" != true ]]; then
+                IFS=';' read -ra paths <<< "$attachment_paths"
+                for p in "${paths[@]}"; do
+                    if url=$(upload_course_file "$course_id" "$p"); then
+                        description+="<p><a href=\"$url\">$(basename "$p")</a></p>"
+                    else
+                        echo "SKIPPED attachment for $assignment_name: $p" >&2
+                    fi
+                done
+            fi
 
             local payload
             payload=$(build_assignment_json)
